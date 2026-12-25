@@ -221,13 +221,30 @@ test('End-to-end subscription portal workflow', async () => {
 
     // Client fetches /s/:token/stash -> calls mock SubConverter -> SubConverter fetches /internal/tpl/stash
     const subRes = await fetch(`${portalUrl}/s/${alice.subToken}/stash`, {
-      headers: { 'User-Agent': 'Stash/2.7.0' },
+      headers: {
+        'User-Agent': 'Stash/2.7.0',
+        'CF-Connecting-IP': '2001:db8::42',
+        'X-Forwarded-For': '192.0.2.1, 192.0.2.2',
+        'X-Real-IP': '192.0.2.3',
+      },
     });
     assert.equal(subRes.status, 200);
     const subBody = await subRes.text();
     assert.match(subBody, /# target=stash/);
     assert.match(subBody, /\/s\/.*\/raw/);
     assert.match(subBody, /ruleset=DIRECT,\[\]FINAL/);
+
+    const rawRes = await fetch(`${portalUrl}/s/${alice.subToken}/raw`, {
+      headers: { 'X-Forwarded-For': '203.0.113.7, 192.0.2.2' },
+    });
+    assert.equal(rawRes.status, 200);
+    await rawRes.text();
+    const logsRes = await fetch(`${portalUrl}/api/admin/logs`, {
+      headers: { Cookie: adminCookie },
+    });
+    const { logs } = await logsRes.json();
+    assert.equal(logs[0].ip, '203.0.113.7');
+    assert.equal(logs[1].ip, '2001:db8::42');
 
     // Internal template endpoint rejects unauthorized requests
     const badTplRes = await fetch(`${portalUrl}/internal/tpl/stash?key=wrong`);

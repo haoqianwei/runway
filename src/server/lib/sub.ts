@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import type { Context } from 'hono';
 
 export function trimTrailingSlash(url: string): string {
@@ -72,9 +73,9 @@ export function buildSubConverterRequestUrl(options: {
 }
 
 export function getClientIp(c: Context): string {
-  const forwarded = c.req.header('x-forwarded-for');
-  if (forwarded) {
-    return forwarded.split(',')[0]?.trim() || '';
-  }
-  return c.req.header('x-real-ip') || c.req.header('cf-connecting-ip') || 'local';
+  const cloudflareIp = c.req.header('cf-connecting-ip')?.trim();
+  if (cloudflareIp && isIP(cloudflareIp)) return cloudflareIp;
+
+  const forwarded = c.req.header('x-forwarded-for')?.split(',')[0]?.trim();
+  return forwarded || c.req.header('x-real-ip') || 'local';
 }
